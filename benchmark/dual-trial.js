@@ -17,7 +17,12 @@ module.exports = function (ourDb, theirDb, count, countPerCycle) {
 		theirTest(theirDb, count, countPerCycle, params, callback2);
 	}
 	function callback2() {
-		process.exit();
+		var closedCount = 0;
+		ourDb.on('close', closed).close();
+		theirDb.close(closed);
+		function closed() {
+			++closedCount === 2 && process.exit();
+		}
 	}
 	setTimeout(callback0, 100);
 };
@@ -54,7 +59,7 @@ function theirTest(db, count, countPerCycle, params, done) {
 			if (i % 2) {
 				db.run('INSERT INTO entries VALUES (?, ?, ?)', params, callback);
 			} else {
-				db.run('SELECT name FROM entries WHERE rowid=?', i + 1, callback);
+				db.get('SELECT name FROM entries WHERE rowid=?', i + 1, callback);
 			}
 		}
 		if ((requested += countPerCycle) < count) {
