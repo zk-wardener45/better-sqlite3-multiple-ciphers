@@ -1,4 +1,5 @@
 'use strict';
+// Selects 1 row
 require('../runner')(function (benchmark, dbs, ctx) {
 	var SQL = 'SELECT ' + ctx.columns.join(', ') + ' FROM ' + ctx.table + ' WHERE rowid=?';
 	var betterSqlite3 = dbs['better-sqlite3'];
