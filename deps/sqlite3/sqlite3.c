@@ -73,6 +73,18 @@ void sqlite3mc_shutdown(void);
 #define SQLITE_API
 #endif
 
+/*
+** We need to do the following check here BEFORE including <windows.h>,
+** because the header <arm_neon.h> is included from somewhere within
+** <windows.h>, and we need support for the new Neon intrinsics, if
+** AES hardware support is enabled.
+*/
+#if defined (_MSC_VER)
+#if defined _M_ARM
+#define _ARM_USE_NEW_NEON_INTRINSICS
+#endif
+#endif
+
 #include <windows.h>
 
 /* SQLite functions only needed on Win32 */
@@ -252942,9 +252954,9 @@ SQLITE_API const char *sqlite3_sourceid(void){ return SQLITE_SOURCE_ID; }
 
 #define SQLITE3MC_VERSION_MAJOR      1
 #define SQLITE3MC_VERSION_MINOR      7
-#define SQLITE3MC_VERSION_RELEASE    3
+#define SQLITE3MC_VERSION_RELEASE    4
 #define SQLITE3MC_VERSION_SUBRELEASE 0
-#define SQLITE3MC_VERSION_STRING     "SQLite3 Multiple Ciphers 1.7.3"
+#define SQLITE3MC_VERSION_STRING     "SQLite3 Multiple Ciphers 1.7.4"
 
 #endif /* SQLITE3MC_VERSION_H_ */
 /*** End of #include "sqlite3mc_version.h" ***/
@@ -275423,6 +275435,10 @@ sqlite3mc_config(sqlite3* db, const char* paramName, int newValue)
   int hasMaxPrefix = 0;
   CipherParams* param;
 
+#ifndef SQLITE_OMIT_AUTOINIT
+  if (sqlite3_initialize()) return value;
+#endif
+
   if (paramName == NULL || (db == NULL && newValue >= 0))
   {
     return value;
@@ -275503,14 +275519,22 @@ sqlite3mc_config(sqlite3* db, const char* paramName, int newValue)
 SQLITE_API int
 sqlite3mc_cipher_count()
 {
+#ifndef SQLITE_OMIT_AUTOINIT
+  if (sqlite3_initialize()) return 0;
+#endif
   return sqlite3mcGetGlobalCipherCount();
 }
 
 SQLITE_API int
 sqlite3mc_cipher_index(const char* cipherName)
 {
-  int count = sqlite3mcGetGlobalCipherCount();
-  int j = 0;
+  int count;
+  int j;
+#ifndef SQLITE_OMIT_AUTOINIT
+  if (sqlite3_initialize()) return -1;
+#endif
+  count = sqlite3mcGetGlobalCipherCount();
+  j = 0;
   for (j = 0; j < count && globalCodecDescriptorTable[j].m_name[0] != 0; ++j)
   {
     if (sqlite3_stricmp(cipherName, globalCodecDescriptorTable[j].m_name) == 0) break;
@@ -275522,8 +275546,13 @@ SQLITE_API const char*
 sqlite3mc_cipher_name(int cipherIndex)
 {
   static char cipherName[CIPHER_NAME_MAXLEN] = "";
-  int count = sqlite3mcGetGlobalCipherCount();
-  int j = 0;
+  int count;
+  int j;
+#ifndef SQLITE_OMIT_AUTOINIT
+  if( sqlite3_initialize() ) return cipherName;
+#endif
+  count = sqlite3mcGetGlobalCipherCount();
+  j = 0;
   cipherName[0] = '\0';
   if (cipherIndex > 0 && cipherIndex <= count)
   {
@@ -275547,6 +275576,10 @@ sqlite3mc_config_cipher(sqlite3* db, const char* cipherName, const char* paramNa
   CodecParameter* codecParams;
   CipherParams* cipherParamTable = NULL;
   int j = 0;
+
+#ifndef SQLITE_OMIT_AUTOINIT
+  if (sqlite3_initialize()) return value;
+#endif
 
   if (cipherName == NULL || paramName == NULL)
   {
@@ -275615,7 +275648,7 @@ sqlite3mc_config_cipher(sqlite3* db, const char* cipherName, const char* paramNa
         {
           sqlite3mcConfigureSQLCipherVersion(db, hasDefaultPrefix, newValue);
         }
-        else
+        else if (newValue != -1)
         {
           sqlite3_log(SQLITE_WARNING,
                       "sqlite3mc_config_cipher: SQLCipher legacy version %d out of range [%d..%d]",
@@ -275651,7 +275684,7 @@ sqlite3mc_config_cipher(sqlite3* db, const char* cipherName, const char* paramNa
           param->m_value = newValue;
           value = newValue;
         }
-        else
+        else if (newValue != -1)
         {
           sqlite3_log(SQLITE_WARNING,
                       "sqlite3mc_config_cipher: Value %d for parameter '%s' of cipher '%s' out of range [%d..%d]",
@@ -275675,6 +275708,9 @@ SQLITE_API unsigned char*
 sqlite3mc_codec_data(sqlite3* db, const char* zDbName, const char* paramName)
 {
   unsigned char* result = NULL;
+#ifndef SQLITE_OMIT_AUTOINIT
+  if (sqlite3_initialize()) return NULL;
+#endif
   if (db != NULL && paramName != NULL)
   {
     int iDb = (zDbName != NULL) ? sqlite3FindDbName(db, zDbName) : 0;
